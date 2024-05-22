@@ -1,3 +1,4 @@
+import pandas as pd
 from transformers import AutoTokenizer, AutoModelForSequenceClassification, AutoModelForTokenClassification, pipeline
 
 # Load the sentiment analysis model and tokenizer
@@ -14,24 +15,64 @@ sentiment_pipeline = pipeline("sentiment-analysis", model=sentiment_model, token
 # Define the NER pipeline
 ner_pipeline = pipeline("ner", model=entity_model, tokenizer=entity_tokenizer)
 
+def split_text(text, max_length=512):
+    """Splits the text into chunks of a maximum length."""
+    tokens = entity_tokenizer(text, return_tensors='pt', truncation=True, max_length=max_length)['input_ids'][0]
+    chunks = [tokens[i:i + max_length] for i in range(0, len(tokens), max_length)]
+    return [entity_tokenizer.decode(chunk, skip_special_tokens=True) for chunk in chunks]
+
 def analyze_text(text):
-    # Get NER results
-    ner_results = ner_pipeline(text)
+    # Split text if it's too long
+    text_chunks = split_text(text)
     
-    # Get Sentiment results
-    sentiment_results = sentiment_pipeline(text)
+    # Get NER results from the full text
+    ner_results = []
+    for chunk in text_chunks:
+        ner_results.extend(ner_pipeline(chunk))
+    
+    # Get sentiment results from each chunk
+    sentiment_scores = []
+    for chunk in text_chunks:
+        sentiment_results = sentiment_pipeline(chunk)
+        sentiment_scores.append(sentiment_results[0]['score'])
+    
+    # Calculate average sentiment score
+    average_sentiment_score = sum(sentiment_scores) / len(sentiment_scores)
+    # Determine sentiment label based on the average score
+    if average_sentiment_score > 0.5:
+        sentiment = 'positive'
+    elif average_sentiment_score < 0.5:
+        sentiment = 'negative'
+    else:
+        sentiment = 'neutral'
     
     # Extract entities and their labels
     entities = [(result['word'], result['entity']) for result in ner_results]
     
-    # Extract sentiment
-    sentiment = sentiment_results[0]['label']
-    
     return entities, sentiment
 
-# Test the function
-text = "Barack Obama was born in Hawaii and is a great president."
+# Read the CSV file
+df = pd.read_csv('comments2fastText - Train.csv')
 
-entities, sentiment = analyze_text(text)
-print("Entities:", entities)
-print("Sentiment:", sentiment)
+# Initialize lists to store results
+text_list = []
+entities_list = []
+sentiment_list = []
+
+# Iterate over each row in the DataFrame
+for index, row in df.iterrows():
+    text = row['Text']
+    entities, sentiment = analyze_text(text)
+    # text_list.append(text)
+    entities_list.append(entities)
+    sentiment_list.append(sentiment)
+
+# Create a new DataFrame with the results
+results_df = pd.DataFrame({
+    
+    'Entities': entities_list,
+    'Sentiment': sentiment_list
+})
+
+# Display the results
+print(results_df)
