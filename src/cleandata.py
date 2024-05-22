@@ -58,10 +58,10 @@ def preprocess_text(text, subreddit):
     # Remove URLs
     text = re.sub(r'http[s]?://\S+', '', text)
     # Remove excessively short messages and normalize text case
-    words = text.split()
-    if len(words) < 4:
+    text = text.replace(" ", "")
+    if len(text) < 10:
         return None
-    return ' '.join(words)
+    return text
 
 def demojify_text(text, subreddit):
     language = subreddit_language_dict[subreddit]
