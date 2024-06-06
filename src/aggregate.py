@@ -42,6 +42,7 @@ def aggregate_data(baseline, model):
     true_negative = sum(1 for base, mod in zip(baseline, model) if base == mod == -1 if base is not None and mod is not None)
 
     false_positive = sum(1 for base, mod in zip(baseline, model) if base != mod and mod == 1 if base is not None and mod is not None)
+    false_neutral = sum(1 for base, mod in zip(baseline, model) if base != mod and mod == 0 if base is not None and mod is not None)
     false_negative = sum(1 for base, mod in zip(baseline, model) if base != mod and mod == -1 if base is not None and mod is not None)
 
     total = true_positive + true_neutral + true_negative + false_positive + false_negative
@@ -49,6 +50,15 @@ def aggregate_data(baseline, model):
     precision = true_positive / (true_positive + false_positive) if true_positive + false_positive > 0 else 0
     recall = true_positive / (true_positive + false_negative) if true_positive + false_negative > 0 else 0
     f1_score = 2 * (precision * recall) / (precision + recall) if precision + recall > 0 else 0
+
+    print("True Positive: ", true_positive)
+    print("True Neutral: ", true_neutral)
+    print("True Negative: ", true_negative)
+    print("False Positive: ", false_positive)
+    print("False Neutral: ", false_neutral)
+    print("False Negative: ", false_negative)
+    print("Total: ", total)
+    
     print("Accuracy: ", accuracy)
     print("Precision: ", precision)
     print("Recall: ", recall)
@@ -59,8 +69,12 @@ def aggregate_data(baseline, model):
 def main():
     inputfile = "results.csv"
     input2 = 'comments2fastText - Train - GPT3.csv'
+    groq = 'comments2fastTextGroq.csv'
+    fuckinggroqmodel = read_sentiments(groq, True)
+    print(fuckinggroqmodel)
     model = read_sentiments(inputfile, False)
     baseline = read_sentiments(input2, True)
+    
     aggregate_data(baseline, model)
 
         

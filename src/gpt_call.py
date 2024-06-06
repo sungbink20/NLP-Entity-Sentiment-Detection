@@ -1,9 +1,11 @@
 import openai
 import pandas as pd
 import time
+import asyncio
+import aiohttp
 
 # Set your OpenAI API key
-openai.api_key = 'ABC123IMNOTGIVINGYOUMYAPIKEY'
+openai.api_key = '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'
 
 
 def get_entities_and_sentiments(text):
@@ -106,9 +108,9 @@ def process_csv(input_file, output_file_template, start_row):
         chunk.to_csv(output_filename, index=False)
 
 def main():
-    input_file = '/Users/vik/Desktop/cs224nproject/Train.csv'
-    output_file = '/Users/vik/Desktop/cs224nproject/Train_with_gpt_output'
-    process_csv(input_file, output_file, start_row=14251)
+    input_file = 'comments3fastText.csv'
+    output_file = 'comments3finishingViksTrain'
+    process_csv(input_file, output_file, start_row=20000)
 
 if __name__ == "__main__":
     main()
