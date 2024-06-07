@@ -6,6 +6,7 @@ import torch.optim as optim
 import csv
 import ast
 
+
 # Tokenizer
 tokenizer = XLMRobertaTokenizerFast.from_pretrained('xlm-roberta-base')
 
@@ -30,7 +31,7 @@ SENTIMENT_LABEL_IDS = {
 }
 
 def process_data(input_file):
-    texts, tags = [], []
+    texts, ner_tags, sentiment_tags = [], [], []
     with open(input_file, 'r', encoding='utf-8') as file:
         reader = csv.reader(file)
         next(reader)  # Skip header
@@ -39,24 +40,28 @@ def process_data(input_file):
             text = row[4]
             labels = label_str.strip("[]").split(", ")
             entities = [label.split('-')[0] + '-' + label.split('-')[1] if '-' in label else 'O' for label in labels]
-            sentiments = [label.split('-')[2] if '-' in label else 'O' for label in labels]
+            sentiments = [label.split('-')[2] if '-' in label else 'neutral' for label in labels]
             processed_entities = [NER_LABEL_IDS.get(entity, 0) for entity in entities]
             processed_sentiments = [SENTIMENT_LABEL_IDS.get(sentiment, 0) for sentiment in sentiments]
             texts.append(text)
-            tags.append((processed_entities, processed_sentiments))
-    return texts, tags
+            ner_tags.append(processed_entities)
+            sentiment_tags.append(processed_sentiments)
+    return texts, ner_tags, sentiment_tags 
 
 class NERSentimentDataset(Dataset):
-    def __init__(self, texts, tags):
+    def __init__(self, texts, ner_tags, sentiment_tags):
         self.texts = texts
-        self.tags = tags
+        self.ner_tags = ner_tags
+        self.sentiment_tags = sentiment_tags
 
     def __len__(self):
         return len(self.texts)
 
     def __getitem__(self, idx):
         text = self.texts[idx]
-        entities, sentiments = self.tags[idx]
+        entities = self.ner_tags[idx]
+        sentiments = self.sentiment_tags[idx]
+        
         encoding = tokenizer(text, truncation=True, padding='max_length', max_length=128, return_tensors='pt')
         input_ids = encoding['input_ids'].squeeze(0)
         attention_mask = encoding['attention_mask'].squeeze(0)
@@ -71,17 +76,26 @@ class NERSentimentDataset(Dataset):
         entity_ids[:len(truncated_entities)] = truncated_entities
         sentiment_ids[:len(truncated_sentiments)] = truncated_sentiments
 
+        sequence_sentiment = torch.mean(sentiment_ids[sentiment_ids != -100].float()).round().long()
 
 
-        return input_ids, attention_mask, entity_ids, sentiment_ids
+
+        return input_ids, attention_mask, entity_ids, sequence_sentiment
 
 class MultitaskModel(nn.Module):
-    def __init__(self, model_name, num_labels_ner, num_labels_sentiment,dropout_rate=0.1):
+    def __init__(self, model_name, num_labels_ner, num_labels_sentiment,dropout_rate=0.1, freeze_layers = 6):
         super().__init__()
         self.xlmr = XLMRobertaModel.from_pretrained(model_name)
         self.dropout = nn.Dropout(dropout_rate)
         self.ner_classifier = nn.Linear(self.xlmr.config.hidden_size, num_labels_ner)
         self.sentiment_classifier = nn.Linear(self.xlmr.config.hidden_size, num_labels_sentiment)
+
+        if freeze_layers > 0:
+            for param in self.xlmr.embeddings.parameters():
+                param.requires_grad = False
+            for layer in self.xlmr.encoder.layer[:freeze_layers]:
+                for param in layer.parameters():
+                    param.requires_grad = False
 
     def forward(self, input_ids, attention_mask, task_name):
         outputs = self.xlmr(input_ids=input_ids, attention_mask=attention_mask)
@@ -128,9 +142,9 @@ optimizer = optim.Adam(model.parameters(), lr=5e-5)
 loss_fn_sentiment = nn.CrossEntropyLoss(ignore_index=-100)
 loss_fn_ner = nn.CrossEntropyLoss(ignore_index=-100)
 
-texts, tags = process_data('cleaned_data.csv')
-dataset = NERSentimentDataset(texts, tags)
-dataloader = DataLoader(dataset, batch_size=32, shuffle=True)
+texts, ner_tags, sentiment_tags = process_data('cleaned_data.csv')
+dataset = NERSentimentDataset(texts, ner_tags, sentiment_tags)
+dataloader = DataLoader(dataset, batch_size=1, shuffle=True)
 
 # Training
 train_model(model, dataloader, optimizer, loss_fn_ner, loss_fn_sentiment, num_epochs=20, device=device)
