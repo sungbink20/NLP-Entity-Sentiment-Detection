@@ -87,10 +87,11 @@ class NERSentimentDataset(Dataset):
         return input_ids, attention_mask, label_ids
 
 class MultitaskModel(nn.Module):
-    def __init__(self, model_name, num_labels):
+    def __init__(self, model_name, num_labels,dropout_rate=0.1):
         super().__init__()
         self.xlmr = XLMRobertaModel.from_pretrained(model_name)
         self.classifier = nn.Linear(self.xlmr.config.hidden_size, num_labels)
+        self.dropout = nn.Dropout(dropout_rate)
 
     def forward(self, input_ids, attention_mask):
         outputs = self.xlmr(input_ids=input_ids, attention_mask=attention_mask)
@@ -117,10 +118,10 @@ loss_fn = nn.CrossEntropyLoss(ignore_index=-100)
 
 texts, tags = process_data('cleaned_data.csv')
 dataset = NERSentimentDataset(texts, tags)
-dataloader = DataLoader(dataset, batch_size=8, shuffle=True)
+dataloader = DataLoader(dataset, batch_size=32, shuffle=True)
 
 # Training
-train_model(model, dataloader, optimizer, loss_fn, num_epochs=10, device=device)
+train_model(model, dataloader, optimizer, loss_fn, num_epochs=20, device=device)
 
 # Save Model
 torch.save(model.state_dict(), 'model.pth')
