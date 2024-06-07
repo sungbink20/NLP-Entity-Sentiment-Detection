@@ -24,6 +24,8 @@ NER_LABEL_IDS = {
     'B-O': 0,
     'I-O': 0,
 }
+NER_WEIGHTS = torch.tensor([1.0, 68.22, 154.36, 90.72, 328.53, 53.25, 202.61, 231.21, 536.10, 1.0, 1.0], dtype=torch.float)
+
 SENTIMENT_LABEL_IDS = {
     'neutral': 0,
     'positive': 1,
@@ -140,7 +142,7 @@ num_labels_sentiment = len(SENTIMENT_LABEL_IDS)
 model = MultitaskModel('xlm-roberta-base', num_labels_ner, num_labels_sentiment).to(device)
 optimizer = optim.Adam(model.parameters(), lr=5e-5)
 loss_fn_sentiment = nn.CrossEntropyLoss(ignore_index=-100)
-loss_fn_ner = nn.CrossEntropyLoss(ignore_index=-100)
+loss_fn_ner = nn.CrossEntropyLoss(weight=NER_WEIGHTS, ignore_index=-100)
 
 texts, ner_tags, sentiment_tags = process_data('cleaned_data.csv')
 dataset = NERSentimentDataset(texts, ner_tags, sentiment_tags)
